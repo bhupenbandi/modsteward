@@ -1,0 +1,130 @@
+import { handleRemovalScribe } from './removalScribe';
+import type { HandlerContext } from '../types/index';
+import type { ModAction } from '@devvit/protos';
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function makeEvent(overrides: Partial<ModAction> = {}): ModAction {
+  return {
+    action: 'removelink',
+    targetPost: { id: 't3_abc123' } as ModAction['targetPost'],
+    moderator: { name: 'moduser' } as ModAction['moderator'],
+    subreddit: { name: 'testsub' } as ModAction['subreddit'],
+    ...overrides,
+  };
+}
+
+function makeContext(overrides: Partial<HandlerContext> = {}): HandlerContext {
+  return {
+    redis: {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue(undefined),
+    },
+    reddit: {
+      getPostById: jest.fn().mockResolvedValue({
+        title: 'Test post',
+        body: 'Test body content',
+        authorName: 'testuser',
+        permalink: '/r/test/comments/abc123/test_post',
+      }),
+      getCommentById: jest.fn().mockResolvedValue({
+        body: 'Test comment body',
+        authorName: 'testuser',
+        permalink: '/r/test/comments/abc123/test_post/def456',
+      }),
+      addModNote: jest.fn().mockResolvedValue(undefined),
+      modMail: {
+        getConversations: jest.fn().mockResolvedValue({
+          conversations: {},
+        }),
+      },
+    },
+    ...overrides,
+  } as HandlerContext;
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+describe('handleRemovalScribe', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('skips duplicate events', async () => {
+    const ctx = makeContext();
+    // idempotency key already set — all redis.get calls return '1'
+    (ctx.redis.get as jest.Mock).mockResolvedValue('1');
+
+    await handleRemovalScribe(makeEvent(), ctx);
+
+    expect(ctx.reddit.addModNote).not.toHaveBeenCalled();
+  });
+
+  it('writes mod note on first removal with default SPAM_WARNING label', async () => {
+    const ctx = makeContext();
+    // redis.get returns null for every key (no settings, no idempotency key)
+    (ctx.redis.get as jest.Mock).mockResolvedValue(null);
+
+    await handleRemovalScribe(makeEvent(), ctx);
+
+    expect(ctx.reddit.addModNote).toHaveBeenCalledTimes(1);
+    const callArg = (ctx.reddit.addModNote as jest.Mock).mock.calls[0][0];
+    expect(callArg.note).toContain('[ModSteward]');
+    expect(callArg.label).toBe('SPAM_WARNING');
+  });
+
+  it('uses dynamic noteLabel based on removal history', async () => {
+    const ctx = makeContext();
+    const now = Date.now();
+
+    // Mock get calls to return user index and removal records
+    (ctx.redis.get as jest.Mock).mockImplementation((key: string) => {
+      // User index for testuser with 2 prior removals
+      if (key === 'modsteward:user:removals:testuser') {
+        return Promise.resolve(JSON.stringify(['t3_old1', 't3_old2']));
+      }
+      // Return the removal records
+      if (key === 'modsteward:removal:t3_old1' || key === 'modsteward:removal:t3_old2') {
+        return Promise.resolve(JSON.stringify({
+          author: 'testuser',
+          removedAt: now - 100000,
+          contentId: key,
+          contentType: 'post',
+          title: null,
+          body: 'old removal',
+          removedBy: 'moduser',
+          citedRule: null,
+          subredditName: 'testsub',
+          noteWritten: true,
+          permalink: '/r/testsub/comments/abc',
+          recentModmailCount: 0,
+        }));
+      }
+      return Promise.resolve(null);
+    });
+
+    await handleRemovalScribe(makeEvent(), ctx);
+
+    expect(ctx.reddit.addModNote).toHaveBeenCalledTimes(1);
+    const callArg = (ctx.reddit.addModNote as jest.Mock).mock.calls[0][0];
+    expect(callArg.label).toBe('ABUSE_WARNING'); // 2 prior removals → 3rd removal → ABUSE_WARNING
+  });
+
+  it('modmail fetch failure does not block note write', async () => {
+    const ctx = makeContext();
+    (ctx.redis.get as jest.Mock).mockResolvedValue(null);
+    (ctx.reddit.modMail.getConversations as jest.Mock).mockRejectedValue(
+      new Error('network')
+    );
+
+    await handleRemovalScribe(makeEvent(), ctx);
+
+    expect(ctx.reddit.addModNote).toHaveBeenCalledTimes(1);
+    const callArg = (ctx.reddit.addModNote as jest.Mock).mock.calls[0][0];
+    expect(callArg.note).toContain('No recent modmail activity');
+  });
+});

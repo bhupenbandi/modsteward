@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../dist/types",
+    "tsBuildInfoFile": "../dist/types/app.tsbuildinfo",
+    "types": ["node"],
+    "rootDir": "../src",
+    "emitDeclarationOnly": true
+  },
+  "include": [
+    "../src/types/**/*",
+    "../src/storage/**/*",
+    "../src/handlers/**/*",
+    "../src/utils/**/*"
+  ],
+  "exclude": ["../src/**/*.test.ts"]
+}

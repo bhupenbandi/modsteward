@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "noUnusedLocals": true,
+    "types": ["node"]
+  },
+  "include": [
+    "src/types/**/*",
+    "src/storage/**/*",
+    "src/handlers/**/*",
+    "src/utils/**/*"
+  ],
+  "exclude": ["src/**/*.test.ts"]
+}

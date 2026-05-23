@@ -1,0 +1,148 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "modsteward",
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.js"
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "ModSteward: Schedule Lock (6h)",
+        "description": "Lock this post in 6 hours",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/schedule/lock/6h"
+      },
+      {
+        "label": "ModSteward: Schedule Lock (24h)",
+        "description": "Lock this post in 24 hours",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/schedule/lock/24h"
+      },
+      {
+        "label": "ModSteward: Schedule Unsticky (6h)",
+        "description": "Unsticky this post in 6 hours",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/schedule/unsticky/6h"
+      },
+      {
+        "label": "ModSteward: Schedule Unsticky (24h)",
+        "description": "Unsticky this post in 24 hours",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/schedule/unsticky/24h"
+      },
+      {
+        "label": "ModSteward: Schedule Remove (24h)",
+        "description": "Remove this post in 24 hours",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/schedule/remove/24h"
+      },
+      {
+        "label": "[TEST] ModSteward: Schedule Lock (2min)",
+        "description": "Testing only — lock in 2 minutes",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/schedule/lock/2min"
+      },
+      {
+        "label": "[TEST] ModSteward: Schedule Unsticky (2min)",
+        "description": "Testing only — unsticky in 2 minutes",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/schedule/unsticky/2min"
+      },
+      {
+        "label": "ModSteward: Start Probation (7d)",
+        "description": "Put this user on 7-day AutoMod probation",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/probation/7d"
+      },
+      {
+        "label": "ModSteward: Start Probation (14d)",
+        "description": "Put this user on 14-day AutoMod probation",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/probation/14d"
+      },
+      {
+        "label": "ModSteward: Start Probation (7d)",
+        "description": "Put this user on 7-day AutoMod probation",
+        "location": "comment",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/probation/7d"
+      },
+      {
+        "label": "ModSteward: Start Probation (14d)",
+        "description": "Put this user on 14-day AutoMod probation",
+        "location": "comment",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/probation/14d"
+      },
+      {
+        "label": "[TEST] ModSteward: Start Probation (2min)",
+        "description": "Testing only — probation expires in 2 minutes",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/probation/2min"
+      },
+      {
+        "label": "[TEST] ModSteward: Start Probation (2min)",
+        "description": "Testing only — probation expires in 2 minutes",
+        "location": "comment",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/probation/2min"
+      }
+    ]
+  },
+  "triggers": {
+    "onAppInstall": "/internal/on-app-install",
+    "onModAction": "/internal/on-mod-action",
+    "onModMail": "/internal/on-mod-mail"
+  },
+  "permissions": {
+    "reddit": {
+      "enable": true,
+      "scope": "moderator"
+    },
+    "redis": true
+  },
+  "settings": {
+    "subreddit": {
+      "removalScribeEnabled": {
+        "type": "boolean",
+        "label": "Removal Scribe",
+        "helpText": "Automatically write a mod note on every removal",
+        "defaultValue": true
+      },
+      "includeBodyInNote": {
+        "type": "boolean",
+        "label": "Include removed body in note",
+        "helpText": "Turn off for privacy-sensitive subreddits",
+        "defaultValue": true
+      }
+    }
+  },
+  "scheduler": {
+    "tasks": {
+      "execute_scheduled_action": {
+        "endpoint": "/internal/job/execute-scheduled-action"
+      },
+      "probation_expiry": {
+        "endpoint": "/internal/job/probation-expiry"
+      }
+    }
+  },
+  "scripts": {
+    "dev": "node --experimental-strip-types ./tools/build.ts --watch",
+    "build": "node --experimental-strip-types ./tools/build.ts --minify"
+  },
+  "dev": {
+    "subreddit": "modsteward_dev"
+  }
+}

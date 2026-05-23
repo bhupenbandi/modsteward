@@ -1,0 +1,44 @@
+Dashboard manifest fragments removed from devvit.json for v1 release.
+Restore for v1.1 when the dashboard ships.
+
+------------------------------------------------------------
+"post" block (custom post type for WebView dashboard):
+------------------------------------------------------------
+  "post": {
+    "entrypoints": {
+      "default": {
+        "entry": "dashboard.html",
+        "height": "tall",
+        "inline": true
+      }
+    }
+  },
+
+------------------------------------------------------------
+Menu items (install + open dashboard — add back to menu.items array):
+------------------------------------------------------------
+      {
+        "label": "ModSteward: Install dashboard",
+        "description": "Create the ModSteward unified dashboard post in this subreddit",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/install-dashboard"
+      },
+      {
+        "label": "ModSteward: Open dashboard",
+        "description": "Navigate to the ModSteward unified dashboard",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/open-dashboard"
+      }
+
+------------------------------------------------------------
+Scheduler task (v2 execute worker — add back to scheduler.tasks):
+------------------------------------------------------------
+      "modsteward:scheduled_v2:execute": {
+        "endpoint": "/internal/job/execute-scheduled-v2"
+      }
+
+NOTE: The colon-containing task name "modsteward:scheduled_v2:execute" should be
+verified against Devvit scheduler docs before restoring — may need renaming to
+"modsteward_scheduled_v2_execute" if colons are unsupported.
