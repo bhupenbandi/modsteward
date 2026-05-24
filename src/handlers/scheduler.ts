@@ -4,8 +4,9 @@
 //   schedule/remove; and the execute_scheduled_action Devvit scheduler job
 //
 // Side effects (handleScheduleAction):
-//   - Fetches the post title via reddit.getPostById
+//   - Fetches the post title and author via reddit.getPostById
 //   - Writes a ScheduledAction record to Redis
+//   - Calls reddit.addModNote on the post author (SPAM_WARNING label) recording the queued action
 //   - Registers an execute_scheduled_action scheduler job via context.scheduler
 //   - Posts a scheduling confirmation to mod discussions via modMail
 //   - Writes an audit entry to Redis (14-day TTL)
@@ -13,6 +14,7 @@
 // Side effects (handleExecuteScheduledAction):
 //   - Fetches current post state to detect if the action is already done
 //   - Executes lock/unlock/remove/approve/sticky/unsticky on the post object
+//   - Calls reddit.addModNote on the post author (ABUSE_WARNING label) recording the executed action
 //   - Marks the ScheduledAction as executed (or skipped) in Redis
 //   - Posts an execution (or skip) confirmation to mod discussions via modMail
 //   - Writes an audit entry to Redis (14-day TTL)
@@ -86,6 +88,16 @@ function formatExecutionConfirmation(action: ScheduledAction): string {
     '**Scheduled by:** u/' + action.scheduledBy + ' on ' + humanDate(action.scheduledAt),
     '**Executed:** ' + humanDate(Date.now()),
   ].join('\n\n');
+}
+
+function formatScheduleNote(action: ScheduledAction): string {
+  const note = `[ModSteward] Scheduled: ${action.actionType} on "${action.postTitle}" — fires ${humanDate(action.executeAt)} — queued by u/${action.scheduledBy}`;
+  return note.length <= 250 ? note : note.slice(0, 247) + '...';
+}
+
+function formatExecuteNote(action: ScheduledAction): string {
+  const note = `[ModSteward] Executed: ${action.actionType} on "${action.postTitle}" — scheduled by u/${action.scheduledBy} on ${humanDate(action.scheduledAt)}`;
+  return note.length <= 250 ? note : note.slice(0, 247) + '...';
 }
 
 function formatSkipNotice(action: ScheduledAction, alreadyDoneState: string): string {
@@ -169,11 +181,13 @@ async function runScheduleAction(
     return;
   }
 
-  // Step 1 — fetch post to get title
+  // Step 1 — fetch post to get title and author
   let postTitle = '';
+  let postAuthor = '';
   try {
     const post = await context.reddit.getPostById(postId);
     postTitle = post.title;
+    postAuthor = post.authorName;
   } catch (err) {
     console.log('ModSteward: handleScheduleAction — getPostById failed for ' + postId, err);
     return;
@@ -206,6 +220,21 @@ async function runScheduleAction(
   } catch (err) {
     console.log('ModSteward: handleScheduleAction — Redis save failed for ' + jobId, err);
     return;
+  }
+
+  // Step 4.5 — write mod note on post author recording the scheduled action
+  if (postAuthor) {
+    try {
+      await context.reddit.addModNote({
+        subreddit: subredditName,
+        user: postAuthor,
+        note: formatScheduleNote(action),
+        label: 'SPAM_WARNING',
+      });
+      console.log('ModSteward: schedule note written for ' + postAuthor + ' (' + actionType + ' on ' + postId + ')');
+    } catch (err) {
+      console.log('ModSteward: handleScheduleAction — addModNote failed for ' + postAuthor, err);
+    }
   }
 
   // Step 5 — register scheduled job
@@ -351,6 +380,21 @@ async function runExecuteScheduledAction(
       case 'unsticky': await p.unsticky(); break;
     }
     console.log('ModSteward: executed ' + action.actionType + ' on ' + action.postId);
+
+    // Write mod note on post author recording the executed action
+    if (post.authorName) {
+      try {
+        await context.reddit.addModNote({
+          subreddit: action.subredditName,
+          user: post.authorName,
+          note: formatExecuteNote(action),
+          label: 'ABUSE_WARNING',
+        });
+        console.log('ModSteward: execution note written for ' + post.authorName + ' (' + action.actionType + ')');
+      } catch (noteErr) {
+        console.log('ModSteward: handleExecuteScheduledAction — addModNote failed for ' + post.authorName, noteErr);
+      }
+    }
   } catch (err) {
     console.log('ModSteward: handleExecuteScheduledAction — action execution failed for ' + jobId, err);
   }
