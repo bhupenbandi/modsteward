@@ -1,3 +1,25 @@
+// probationBot.ts — Probation Bot handler
+//
+// Triggered by: mod menu items (post and comment context menus) and the
+//   probation_expiry Devvit scheduler job
+//
+// Side effects (handleStartProbation):
+//   - Writes a ProbationRecord (v1) and a Probation entry (v2) to Redis
+//   - Regenerates the AutoMod wiki sentinel block via automodRegenerate.ts
+//   - On wiki failure: 3 retries, then posts a failover modmail to mod discussions
+//   - Calls reddit.addModNote with a probation-opening note
+//   - Registers a probation_expiry scheduler job via context.scheduler
+//   - Posts a probation-start summary to mod discussions via modMail
+//   - Writes an audit entry to Redis (14-day TTL)
+//
+// Side effects (handleProbationExpiry):
+//   - Expires all active v2 Probation records for the user in Redis
+//   - Regenerates the AutoMod wiki sentinel block (same retry + failover path)
+//   - Calls reddit.addModNote with a probation-closing note
+//   - Posts a probation-end summary to mod discussions via modMail
+//   - Removes the v1 ProbationRecord from Redis
+//   - Writes an audit entry to Redis (14-day TTL)
+
 import type {
   HandlerContext,
   ProbationMenuEvent,
@@ -117,7 +139,7 @@ async function postModDiscussionNote(
       subject,
       body,
       isAuthorHidden: true,
-      to: null,
+      to: null as unknown as string, // Devvit mod-discussions: no specific recipient
     });
   } else {
     console.log('ModSteward: createConversation unavailable, modmail skipped — ' + subject);

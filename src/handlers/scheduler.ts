@@ -1,3 +1,22 @@
+// scheduler.ts — Scheduled Actions handler
+//
+// Triggered by: mod menu items (post context menu) for schedule/lock, schedule/unsticky,
+//   schedule/remove; and the execute_scheduled_action Devvit scheduler job
+//
+// Side effects (handleScheduleAction):
+//   - Fetches the post title via reddit.getPostById
+//   - Writes a ScheduledAction record to Redis
+//   - Registers an execute_scheduled_action scheduler job via context.scheduler
+//   - Posts a scheduling confirmation to mod discussions via modMail
+//   - Writes an audit entry to Redis (14-day TTL)
+//
+// Side effects (handleExecuteScheduledAction):
+//   - Fetches current post state to detect if the action is already done
+//   - Executes lock/unlock/remove/approve/sticky/unsticky on the post object
+//   - Marks the ScheduledAction as executed (or skipped) in Redis
+//   - Posts an execution (or skip) confirmation to mod discussions via modMail
+//   - Writes an audit entry to Redis (14-day TTL)
+
 import { randomUUID } from 'node:crypto';
 import type {
   HandlerContext,
@@ -93,7 +112,7 @@ async function postModDiscussionNote(
       subject,
       body,
       isAuthorHidden: true,
-      to: null,
+      to: null as unknown as string, // Devvit mod-discussions: no specific recipient
     });
   } else {
     console.log('ModSteward: createConversation unavailable, modmail skipped — ' + subject);

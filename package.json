@@ -11,7 +11,8 @@
     "login": "devvit login",
     "launch": "npm run build && npm run deploy && devvit publish",
     "type-check": "tsc --build",
-    "test": "jest"
+    "test": "jest",
+    "precommit": "npm test && tsc --build --noEmit"
   },
   "engines": {
     "node": ">=22.6.0"

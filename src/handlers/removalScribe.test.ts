@@ -127,4 +127,48 @@ describe('handleRemovalScribe', () => {
     const callArg = (ctx.reddit.addModNote as jest.Mock).mock.calls[0][0];
     expect(callArg.note).toContain('No recent modmail activity');
   });
+
+  // 4.4 — removalScribeEnabled: false early return
+  it('skips entirely when removalScribeEnabled is false', async () => {
+    const ctx = makeContext();
+    (ctx.redis.get as jest.Mock).mockResolvedValue(null);
+
+    await handleRemovalScribe(makeEvent(), ctx, { removalScribeEnabled: false });
+
+    expect(ctx.reddit.getPostById).not.toHaveBeenCalled();
+    expect(ctx.reddit.addModNote).not.toHaveBeenCalled();
+    expect(ctx.redis.set).not.toHaveBeenCalled();
+  });
+
+  // 4.1 — end-to-end happy path: removal record stored, idempotency key set,
+  //        modnote called with correct args, audit entry written
+  it('happy path: stores removal record, sets idempotency key, writes note, writes audit', async () => {
+    const ctx = makeContext();
+    const setMock = ctx.redis.set as jest.Mock;
+    (ctx.redis.get as jest.Mock).mockResolvedValue(null);
+
+    await handleRemovalScribe(makeEvent(), ctx);
+
+    // addModNote called once with the right shape
+    expect(ctx.reddit.addModNote).toHaveBeenCalledTimes(1);
+    const noteArg = (ctx.reddit.addModNote as jest.Mock).mock.calls[0][0];
+    expect(noteArg.subreddit).toBe('testsub');
+    expect(noteArg.user).toBe('testuser');
+    expect(noteArg.note).toContain('[ModSteward]');
+    expect(['SPAM_WARNING', 'ABUSE_WARNING', 'BOT_BAN']).toContain(noteArg.label);
+
+    const setCalls: string[] = setMock.mock.calls.map((c: unknown[]) => c[0] as string);
+
+    // RemovalRecord stored under modsteward:removal:<contentId>
+    expect(setCalls.some((k) => k.startsWith('modsteward:removal:t3_abc123'))).toBe(true);
+
+    // User index updated
+    expect(setCalls.some((k) => k.startsWith('modsteward:user:removals:testuser'))).toBe(true);
+
+    // Idempotency key set under modsteward:note:written:<contentId>
+    expect(setCalls.some((k) => k.startsWith('modsteward:note:written:t3_abc123'))).toBe(true);
+
+    // Audit entry written under modsteward:audit:...
+    expect(setCalls.some((k) => k.startsWith('modsteward:audit:'))).toBe(true);
+  });
 });

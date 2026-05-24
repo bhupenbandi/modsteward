@@ -18,6 +18,15 @@ import type { RedisClient } from '../types/index.ts';
 
 const WIKI_PAGE = 'config/automoderator';
 
+/**
+ * Regenerates the AutoMod wiki sentinel block from the current active-probation sorted set.
+ * This is the ONLY production writer to the sentinel block — all callers must go through here.
+ * Fetches active probations, computes the new YAML block, and performs a single wiki write.
+ * @param redis - Redis client for reading active probations
+ * @param wikiClient - Wiki client for reading and writing the AutoMod config
+ * @param subreddit - Target subreddit name
+ * @sideeffects one Redis read (zRange) + one wiki read + one wiki write; throws on wiki failure
+ */
 export async function regenerateAutoModBlock(
   redis: RedisClient,
   wikiClient: AutoModWikiClient,

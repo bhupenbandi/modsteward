@@ -410,9 +410,9 @@ export async function handleExecuteScheduledV2(
   try {
     const { alreadyDone } = await executeScheduledAction(ctx, subreddit, id);
     if (alreadyDone) {
-      console.log(`ModSteward v2 worker: action ${id} already done, skipping`);
+      console.log(`ModSteward: v2 worker action ${id} already done, skipping`);
     }
   } catch (e) {
-    console.error(`ModSteward v2 worker: unhandled error for action ${id}`, e);
+    console.error(`ModSteward: v2 worker unhandled error for action ${id}`, e);
   }
 }

@@ -2,6 +2,15 @@ import type { RedisClient, RemovalRecord } from '../types/index.ts';
 
 const NO_BODY_MSG = 'No body captured — link post or content deleted before capture.';
 
+/**
+ * Fetches RemovalRecords for a user within the given look-back window.
+ * Looks up the user's content-ID index from Redis, then fetches each record individually.
+ * @param redis - Redis client
+ * @param username - Author to look up
+ * @param limitDays - How far back to look (default 30 days)
+ * @returns Records sorted newest-first; empty array on any error
+ * @sideeffects reads Redis only
+ */
 export async function getRecentRemovals(
   redis: RedisClient,
   username: string,
@@ -34,6 +43,12 @@ export async function getRecentRemovals(
   return results;
 }
 
+/**
+ * Formats a single RemovalRecord into a Markdown modmail body for an appeal reply.
+ * Shows content type, removal date, moderator, and a 300-char body snippet.
+ * @param record - The removal to summarise
+ * @returns Markdown string ready to post as an internal modmail note
+ */
 export function formatAppealContext(record: RemovalRecord): string {
   const contentType = record.contentType === 'post' ? 'Post' : 'Comment';
   const humanDate = new Date(record.removedAt).toLocaleDateString('en-US', {

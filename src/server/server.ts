@@ -85,13 +85,13 @@ async function onRequest(
   //                       /internal/menu/probation/<duration>
   const scheduleMatch = url.match(/^\/internal\/menu\/schedule\/([^/]+)\/([^/]+)$/);
   if (scheduleMatch) {
-    const body = await onScheduleActionDynamic(req, scheduleMatch[1], scheduleMatch[2]);
+    const body = await onScheduleActionDynamic(req, scheduleMatch[1]!, scheduleMatch[2]!);
     writeJSON<PartialJsonValue>(200, body as unknown as PartialJsonValue, rsp);
     return;
   }
   const probationMatch = url.match(/^\/internal\/menu\/probation\/([^/]+)$/);
   if (probationMatch) {
-    const body = await onStartProbationDynamic(req, probationMatch[1]);
+    const body = await onStartProbationDynamic(req, probationMatch[1]!);
     writeJSON<PartialJsonValue>(200, body as unknown as PartialJsonValue, rsp);
     return;
   }
@@ -358,19 +358,13 @@ async function onExecuteScheduledAction(req: IncomingMessage): Promise<TriggerRe
 }
 
 const DELAY_PRESETS: Record<string, number> = {
-  '2min':  2 * 60 * 1000,
-  '1h':    1 * 60 * 60 * 1000,
   '6h':    6 * 60 * 60 * 1000,
   '24h':  24 * 60 * 60 * 1000,
-  '48h':  48 * 60 * 60 * 1000,
 };
 
 const DURATION_PRESETS: Record<string, number> = {
-  '2min': 2 / (24 * 60),   // fractional days — handler uses ms internally
-  '3d':   3,
   '7d':   7,
   '14d':  14,
-  '30d':  30,
 };
 
 async function onScheduleActionDynamic(

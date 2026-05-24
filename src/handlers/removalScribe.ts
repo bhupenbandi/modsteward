@@ -1,4 +1,20 @@
+// removalScribe.ts — Removal Scribe handler
+//
+// Triggered by: onModAction (Devvit trigger)
+// Fires on: every "removelink" and "removecomment" mod action
+//
+// Side effects:
+//   - Writes a RemovalRecord to Redis (30-day TTL)
+//   - Sets a per-content idempotency key in Redis to prevent duplicate notes
+//   - Calls reddit.addModNote with a formatted summary and a severity label
+//   - If the user crosses ESCALATION_THRESHOLD removals in ESCALATION_WINDOW_DAYS,
+//     opens a mod-discussion modmail and sets a 48-hour dedup key in Redis
+//   - Writes an audit entry to Redis (14-day TTL)
+
 import type { ModAction } from '@devvit/protos';
+
+const ESCALATION_THRESHOLD = 3;
+const ESCALATION_WINDOW_DAYS = 30;
 import {
   hasIdempotencyKey,
   saveRemovalRecord,
@@ -101,9 +117,8 @@ async function run(
     author,
     removedBy: event.moderator?.name ?? 'unknown',
     removedAt: Date.now(),
-    // TODO: Reddit does not include the removal reason label in the ModAction proto.
-    // When Devvit exposes it (or a "removepostremovalreason" companion action is confirmed),
-    // populate this from the event instead of null.
+    // KNOWN LIMITATION: Reddit's ModAction event payload does not expose the removal reason label.
+    // citedRule will remain null until Devvit surfaces it (no public ETA).
     citedRule: null,
     subredditName: event.subreddit?.name ?? '',
     noteWritten: false,
@@ -167,8 +182,8 @@ async function run(
     const { shouldAlert, count, recentRemovals } = await checkEscalation(
       context.redis,
       record.author,
-      3,
-      30
+      ESCALATION_THRESHOLD,
+      ESCALATION_WINDOW_DAYS
     );
     if (shouldAlert) {
       console.log('ModSteward: escalation alert for ' + record.author);

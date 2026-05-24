@@ -1,4 +1,5 @@
 import type { HandlerContext, ScheduledAction } from '../types/index.ts';
+import { FORTY_EIGHT_HOURS_MS } from '../utils/timeConstants.ts';
 
 type ScheduledRedis = HandlerContext['redis'];
 
@@ -7,8 +8,6 @@ type SortedSetRedis = {
   zAdd?: (key: string, ...members: { score: number; member: string }[]) => Promise<unknown>;
   zRem?: (key: string, members: string[]) => Promise<unknown>;
 };
-
-const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
 
 function scheduledKey(jobId: string): string {
   return `modsteward:scheduled:${jobId}`;

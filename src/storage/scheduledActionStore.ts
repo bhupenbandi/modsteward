@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ScheduledActionV2, RedisClient } from '../types/index.ts';
-
-const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
+import { FORTY_EIGHT_HOURS_MS } from '../utils/timeConstants.ts';
 
 function recordKey(subreddit: string, id: string): string {
   return `modsteward:scheduled:v2:${subreddit}:${id}`;
@@ -30,7 +29,7 @@ export async function saveScheduledActionV2(redis: RedisClient, a: ScheduledActi
         { score: a.scheduled_for, member: a.id },
       );
     } catch (err) {
-      console.log('ModSteward scheduledActionStore: zAdd failed for ' + a.id, err);
+      console.log('ModSteward: scheduledActionStore zAdd failed for ' + a.id, err);
     }
   }
 }
@@ -56,7 +55,7 @@ export async function listPendingActions(
       pendingSetKey(subreddit), '-inf', '+inf', { by: 'score' },
     ) ?? [];
   } catch (err) {
-    console.log('ModSteward scheduledActionStore: zRange failed for ' + subreddit, err);
+    console.log('ModSteward: scheduledActionStore zRange failed for ' + subreddit, err);
     return [];
   }
 
@@ -86,7 +85,7 @@ export async function updateActionStatus(
     try {
       await (redis as unknown as SortedSetRedis).zRem?.(pendingSetKey(subreddit), [id]);
     } catch (err) {
-      console.log('ModSteward scheduledActionStore: zRem failed for ' + id, err);
+      console.log('ModSteward: scheduledActionStore zRem failed for ' + id, err);
     }
   }
   return updated;

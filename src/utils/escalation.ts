@@ -1,8 +1,17 @@
 import type { RedisClient, RemovalRecord } from '../types/index.ts';
 import { getRecentRemovals } from './appealContext.ts';
+import { FORTY_EIGHT_HOURS_MS } from './timeConstants.ts';
 
-const ALERT_TTL_SECONDS = 172800; // 48 hours
-
+/**
+ * Checks whether a user has crossed the removal threshold and fires an escalation alert.
+ * De-duplicates alerts per user with a 48-hour Redis TTL key so mods aren't spammed.
+ * @param redis - Redis client
+ * @param username - Author to evaluate
+ * @param threshold - Removal count that triggers an alert (default 3)
+ * @param windowDays - How far back to look (default 30 days)
+ * @returns shouldAlert, the removal count, and the matching records if alerting
+ * @sideeffects writes a dedup key to Redis on first alert
+ */
 export async function checkEscalation(
   redis: RedisClient,
   username: string,
@@ -22,7 +31,7 @@ export async function checkEscalation(
     if (alreadyAlerted) {
       return { shouldAlert: false, count, recentRemovals: [] };
     }
-    const expiration = new Date(Date.now() + ALERT_TTL_SECONDS * 1000);
+    const expiration = new Date(Date.now() + FORTY_EIGHT_HOURS_MS);
     await redis.set(alertKey, '1', { expiration });
   } catch (err) {
     console.log('ModSteward: escalation alert key check failed', err);
@@ -32,6 +41,13 @@ export async function checkEscalation(
   return { shouldAlert: true, count, recentRemovals };
 }
 
+/**
+ * Formats a mod-discussion modmail body announcing a repeat-offender alert.
+ * @param username - The flagged user
+ * @param count - Total removal count within the window
+ * @param recentRemovals - The matching RemovalRecord entries (up to 5 shown)
+ * @returns Markdown string ready to post as a modmail body
+ */
 export function formatEscalationAlert(
   username: string,
   count: number,

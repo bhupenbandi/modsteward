@@ -1,7 +1,20 @@
+// appealHandler.ts — Appeal Context handler
+//
+// Triggered by: onModMail (Devvit trigger)
+// Fires on: every incoming modmail message
+//
+// Filters to user-initiated conversations only (skips mod-to-mod threads).
+// When the messaging user has recent removals on record, replies to the
+// conversation with an internal modmail note summarising the most recent removal.
+//
+// Side effects:
+//   - Reads RemovalRecord index from Redis
+//   - Sets a per-conversation idempotency key in Redis (7-day TTL) to prevent duplicate replies
+//   - Calls modMail.reply (or replyToConversation fallback) with an internal note
+
 import type { HandlerContext, ModMail } from '../types/index.ts';
 import { getRecentRemovals, formatAppealContext } from '../utils/appealContext.ts';
-
-const IDEMPOTENCY_TTL_SECONDS = 604800; // 7 days
+import { SEVEN_DAYS_MS } from '../utils/timeConstants.ts';
 
 export async function handleAppealContext(
   event: ModMail,
@@ -32,7 +45,7 @@ export async function handleAppealContext(
     try {
       const alreadyPosted = await context.redis.get(idempKey);
       if (alreadyPosted) return;
-      const expiration = new Date(Date.now() + IDEMPOTENCY_TTL_SECONDS * 1000);
+      const expiration = new Date(Date.now() + SEVEN_DAYS_MS);
       await context.redis.set(idempKey, '1', { expiration });
     } catch {
       return;

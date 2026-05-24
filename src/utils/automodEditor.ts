@@ -1,3 +1,7 @@
+// The functions in this file are utilities for the v2 dashboard path. Production v1 code paths go
+// through automodRegenerate.ts exclusively. Do not call these from new code without coordinating
+// with automodRegenerate.ts — concurrent writers to the AutoMod wiki block produce corrupted state.
+
 const WIKI_PAGE = 'config/automoderator';
 const START_MARKER = '### MODSTEWARD PROBATION \u2014 DO NOT EDIT MANUALLY ###';
 const END_MARKER = '### END MODSTEWARD PROBATION ###';
@@ -18,8 +22,12 @@ export type AutoModResult = { success: true } | { success: false; reason: string
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-// Exported for regenerateAutoModBlock which needs to build the full block
-// from the v2 store and write it in a single wiki operation.
+/**
+ * Builds the full AutoMod YAML block for the given list of probation usernames.
+ * Exported so automodRegenerate.ts can construct the block without a wiki read.
+ * @param usernames - Usernames currently on probation
+ * @returns YAML string delimited by the ModSteward sentinel markers
+ */
 export function buildBlock(usernames: string[]): string {
   return [
     START_MARKER,
@@ -39,6 +47,12 @@ interface BlockParts {
   after: string;
 }
 
+/**
+ * Splits an AutoMod config string into the text before, the usernames inside,
+ * and the text after the ModSteward sentinel block.
+ * @param config - Full AutoMod wiki page content
+ * @returns BlockParts if the sentinel block exists, null otherwise
+ */
 export function extractBlockParts(config: string): BlockParts | null {
   const startIdx = config.indexOf(START_MARKER);
   if (startIdx === -1) return null;
@@ -65,9 +79,14 @@ export function extractBlockParts(config: string): BlockParts | null {
   };
 }
 
-// Splices before + newBlock + after back together. When newBlock is null the
-// entire ModSteward block is being removed, so trim surrounding blank lines to
-// avoid accumulating extra whitespace.
+/**
+ * Reassembles a config string from the parts returned by extractBlockParts.
+ * Pass null for newBlock to remove the ModSteward block entirely (trims surrounding blank lines).
+ * @param before - Content before the ModSteward block
+ * @param newBlock - Replacement block content, or null to delete the block
+ * @param after - Content after the ModSteward block
+ * @returns Reassembled AutoMod config string
+ */
 export function spliceConfig(before: string, newBlock: string | null, after: string): string {
   if (newBlock === null) {
     const trimmedBefore = before.trimEnd();
@@ -84,6 +103,16 @@ export function spliceConfig(before: string, newBlock: string | null, after: str
 // Public API
 // ---------------------------------------------------------------------------
 
+/**
+ * @internal v2 dashboard path only — do not call from production v1 handlers.
+ * Adds a username to the ModSteward probation block in the AutoMod wiki config.
+ * Fetches the current config, splices in the updated block, and writes back.
+ * @param reddit - Wiki client (getWikiPage + updateWikiPage)
+ * @param subredditName - Target subreddit
+ * @param username - Username to add
+ * @returns {success: true} or {success: false, reason: string} on failure
+ * @sideeffects one wiki read + one wiki write
+ */
 export async function addUserToProbation(
   reddit: AutoModWikiClient,
   subredditName: string,
@@ -132,6 +161,16 @@ export async function addUserToProbation(
   }
 }
 
+/**
+ * @internal v2 dashboard path only — do not call from production v1 handlers.
+ * Removes a username from the ModSteward probation block in the AutoMod wiki config.
+ * If the block becomes empty after removal, deletes the entire block.
+ * @param reddit - Wiki client (getWikiPage + updateWikiPage)
+ * @param subredditName - Target subreddit
+ * @param username - Username to remove
+ * @returns {success: true} or {success: false, reason: string} on failure
+ * @sideeffects one wiki read + one wiki write
+ */
 export async function removeUserFromProbation(
   reddit: AutoModWikiClient,
   subredditName: string,

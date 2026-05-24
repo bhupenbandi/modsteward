@@ -1,8 +1,7 @@
 import type { HandlerContext, RemovalRecord } from '../types/index.ts';
+import { THIRTY_DAYS_MS } from '../utils/timeConstants.ts';
 
 type MinimalRedis = HandlerContext['redis'];
-
-const THIRTY_DAYS_MS = 2592000 * 1000;
 
 function removalKey(contentId: string): string {
   return `modsteward:removal:${contentId}`;

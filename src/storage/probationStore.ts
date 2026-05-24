@@ -28,7 +28,7 @@ export async function saveProbation(redis: RedisClient, p: Probation): Promise<v
         { score: p.expires_at, member: p.id },
       );
     } catch (err) {
-      console.log('ModSteward probationStore: zAdd failed for ' + p.id, err);
+      console.log('ModSteward: probationStore zAdd failed for ' + p.id, err);
     }
   }
 }
@@ -54,7 +54,7 @@ export async function listActiveProbations(
       activeSetKey(subreddit), '-inf', '+inf', { by: 'score' },
     ) ?? [];
   } catch (err) {
-    console.log('ModSteward probationStore: zRange failed for ' + subreddit, err);
+    console.log('ModSteward: probationStore zRange failed for ' + subreddit, err);
     return [];
   }
 
@@ -82,7 +82,7 @@ export async function updateProbationStatus(
     try {
       await (redis as unknown as SortedSetRedis).zRem?.(activeSetKey(subreddit), [id]);
     } catch (err) {
-      console.log('ModSteward probationStore: zRem failed for ' + id, err);
+      console.log('ModSteward: probationStore zRem failed for ' + id, err);
     }
   }
   return updated;

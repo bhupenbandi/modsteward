@@ -43,20 +43,6 @@
         "endpoint": "/internal/menu/schedule/remove/24h"
       },
       {
-        "label": "[TEST] ModSteward: Schedule Lock (2min)",
-        "description": "Testing only — lock in 2 minutes",
-        "location": "post",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/schedule/lock/2min"
-      },
-      {
-        "label": "[TEST] ModSteward: Schedule Unsticky (2min)",
-        "description": "Testing only — unsticky in 2 minutes",
-        "location": "post",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/schedule/unsticky/2min"
-      },
-      {
         "label": "ModSteward: Start Probation (7d)",
         "description": "Put this user on 7-day AutoMod probation",
         "location": "post",
@@ -83,20 +69,6 @@
         "location": "comment",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/probation/14d"
-      },
-      {
-        "label": "[TEST] ModSteward: Start Probation (2min)",
-        "description": "Testing only — probation expires in 2 minutes",
-        "location": "post",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/probation/2min"
-      },
-      {
-        "label": "[TEST] ModSteward: Start Probation (2min)",
-        "description": "Testing only — probation expires in 2 minutes",
-        "location": "comment",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/probation/2min"
       }
     ]
   },
