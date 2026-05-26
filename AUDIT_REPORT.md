@@ -361,3 +361,61 @@ Write the Devpost entry. Lead with "three moderation workflows that currently re
 
 ### Decision the human must make
 **Ship the dashboard or cut it from v1?** The dashboard (phases 4–7) adds substantial complexity, has 15 failing tests, and contradicts the original "Zero dashboards. Zero custom posts." spec. It is also the most visually impressive part of the submission. Options: (a) ship with dashboard, fix the 15 failures first, (b) ship without dashboard by removing the custom post entrypoint from devvit.json and the two dashboard menu items, marking the feature as "coming in v2." Option (b) is lower risk for the hackathon deadline. The core three-module functionality (Removal Scribe, Scheduler, Probation Bot via mod menu) is solid without the dashboard.
+
+
+## Mod note refinement applied — 2026-05-24
+
+### Group A — Remove Scheduler mod notes (Tasks 1–2)
+
+Removed both `addModNote` calls from `src/handlers/scheduler.ts`: the "Scheduled: lock on…" note that fired when a mod queued an action, and the "Executed: lock on…" note that fired on execution. The `formatScheduleNote` and `formatExecuteNote` helper functions were deleted alongside them. The `postAuthor` variable in `runScheduleAction` was also removed as it became unused. Modmail confirmations to mod discussions are unchanged. The rationale: scheduling a post action is a mod admin operation — the post author has done nothing that warrants a per-user flag. Mod notes should signal user behavior, not mod housekeeping. `dashboardHandlers.ts` had no Scheduler-path `addModNote` calls to remove (its two calls are both probation-related).
+
+### Group B — Removal Scribe note format (Tasks 3–5)
+
+**Task 3** — Dropped the `[ModSteward]` prefix from all mod note `note:` strings across `noteFormatter.ts`, `probationBot.ts`, and `dashboardHandlers.ts`. Modmail subjects and bodies retain the prefix for app attribution.
+
+**Task 4** — Removed the "No Rule Cited" fallback text. When `citedRule` is null (currently always, pending Devvit exposure), line 1 now reads simply `"Removed post"` or `"Removed comment"` with no separator. The guard string was also removed from the source so the string does not appear anywhere in production code.
+
+**Task 5** — Rewrote `formatRemovalNote` with a compact four-line layout: (1) action + optional rule, (2) `modname · MMM D` (no `u/` prefix, no content ID, no year), (3) `⚠ N modmail thread(s) (7d)` present only when count > 0, (4) body with word-boundary truncation and `…` (U+2026). Added and exported `truncateAtWordBoundary`. No-body placeholder changed to `"(no body captured)"`. 14 new formatter/helper tests added; 3 stale `removalScribe.test.ts` assertions updated.
+
+### Group C — Probation note format (Tasks 6–8)
+
+**Task 6** — Added `label: 'SPAM_WARNING'` to the probation expiry `addModNote` call, matching the opening note's label. Previously the expiry call omitted the label field (implicit default).
+
+**Task 7** — `formatProbationOpeningNote` rewritten: `"Probation: 7d (started MMM D) — by modname — see {permalink} — reason: {text}"`. No `[ModSteward]` prefix, no `u/` prefix on modname, no expiry date. Permalink and reason clauses are omitted when absent. Reason is word-boundary truncated to fit the 250-char budget.
+
+**Task 8** — `formatProbationClosingNote` rewritten: `"Probation ended (started MMM D · 7 days)"`. Extended probations use `"… · N days, extended"` where N is computed from `startedAt`/`expiresAt`. The old "expired Jun 1" date is gone — start date + duration is all a future mod needs. 12 new probation note tests added.
+
+### Final verification results
+
+| Check | Result |
+|---|---|
+| `npx tsc --build --noEmit` | Zero errors |
+| `npm test` | 95 passed, 0 failed, 64 skipped (4 suites skipped, unchanged) |
+| `addModNote` in `scheduler.ts` | Zero results |
+| `addModNote` in `dashboardHandlers.ts` | Two results — both probation paths only |
+| `[ModSteward]` in mod note strings | Zero (all remaining hits are modmail subjects/bodies) |
+| `No Rule Cited` in production source | Zero (test file asserts it is absent — correct) |
+| `label: 'SPAM_WARNING'` in `probationBot.ts` | Two lines: opening note (line 381) and closing note (line 490) |
+
+### Files changed
+
+**Group A:**
+- `src/handlers/scheduler.ts` — removed `formatScheduleNote`, `formatExecuteNote`, both `addModNote` call sites, unused `postAuthor` variable, updated file-level comment
+
+**Group B:**
+- `src/utils/noteFormatter.ts` — full rewrite; added `truncateAtWordBoundary` export
+- `src/handlers/removalScribe.ts` — updated KNOWN LIMITATION comment
+- `src/handlers/probationBot.ts` — removed `[ModSteward]` prefix from note formatters (Task 3; formatters fully rewritten in Group C)
+- `src/handlers/dashboardHandlers.ts` — removed `[ModSteward]` prefix from `formatProbationNote`
+- `src/utils/noteFormatter.test.ts` — complete rewrite with 14 new tests
+- `src/handlers/removalScribe.test.ts` — 3 stale assertions updated
+
+**Group C:**
+- `src/handlers/probationBot.ts` — rewrote `formatProbationOpeningNote` and `formatProbationClosingNote`; added `truncateAtWordBoundary` import; added `label: 'SPAM_WARNING'` to expiry `addModNote` call
+- `src/handlers/probationBot.test.ts` — 12 new probation note format tests appended
+
+### Open questions / behavior notes
+
+- `truncateAtWordBoundary` is used in probation opening note for reason truncation. If `linkedPermalink` is very long (e.g. a deeply nested comment URL), the reason budget could be zero or negative. The code guards against negative budget (`if (budget > 0)`) and simply omits the reason clause — this is the correct silent fallback.
+- The probation closing note for extended probations computes `totalDays` via `Math.round((expiresAt - startedAt) / ms_per_day)`. If a probation is extended multiple times, `totalDays` reflects the full wall-clock span from original start to final expiry, which is the meaningful figure.
+- Scheduler modmail confirmations (subjects and bodies) retain `[ModSteward]` — this is intentional. The prefix in modmail helps mods identify app-generated messages in their mod discussion inbox.
