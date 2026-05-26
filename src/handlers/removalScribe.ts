@@ -119,6 +119,7 @@ async function run(
     removedAt: Date.now(),
     // KNOWN LIMITATION: Reddit's ModAction event payload does not expose the removal reason label.
     // citedRule will remain null until Devvit surfaces it (no public ETA).
+    // formatRemovalNote handles null gracefully: omits the rule clause entirely.
     citedRule: null,
     subredditName: event.subreddit?.name ?? '',
     noteWritten: false,

@@ -358,13 +358,15 @@ async function onExecuteScheduledAction(req: IncomingMessage): Promise<TriggerRe
 }
 
 const DELAY_PRESETS: Record<string, number> = {
+  '1min':  1 * 60 * 1000,
   '6h':    6 * 60 * 60 * 1000,
   '24h':  24 * 60 * 60 * 1000,
 };
 
-const DURATION_PRESETS: Record<string, number> = {
-  '7d':   7,
-  '14d':  14,
+const DURATION_PRESETS: Record<string, { durationDays: number; expiresInMs?: number }> = {
+  '1min': { durationDays: 1, expiresInMs: 60 * 1000 }, // display "1d", fires in 1 min
+  '7d':   { durationDays: 7 },
+  '14d':  { durationDays: 14 },
 };
 
 async function onScheduleActionDynamic(
@@ -394,8 +396,8 @@ async function onStartProbationDynamic(
   durationKey: string,
 ): Promise<TriggerResponse> {
   const rtCtx = context as unknown as RuntimeContext;
-  const durationDays = DURATION_PRESETS[durationKey];
-  if (durationDays === undefined) {
+  const preset = DURATION_PRESETS[durationKey];
+  if (preset === undefined) {
     console.log('ModSteward: unknown duration preset: ' + durationKey);
     return {};
   }
@@ -404,7 +406,8 @@ async function onStartProbationDynamic(
     postId: context.postId,
     commentId: rtCtx.commentId,
     actorName: context.username ?? 'unknown',
-    durationDays,
+    durationDays: preset.durationDays,
+    expiresInMs: preset.expiresInMs,
     reason: undefined,
   };
   await handleStartProbation(event, { ...makeCtx(), wikiClient: makeWikiClient() });

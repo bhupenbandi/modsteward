@@ -44,6 +44,7 @@ export interface ProbationMenuEvent {
   actorName: string;
   durationDays?: number;
   reason?: string | null;
+  expiresInMs?: number; // overrides durationDays * ms_per_day for the timer (test use)
 }
 
 export interface ProbationExpiryJobEvent {

@@ -8,6 +8,41 @@
   "menu": {
     "items": [
       {
+        "label": "ModSteward: Schedule Lock (1 min TEST)",
+        "description": "Lock this post in 1 minute (testing only)",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/schedule/lock/1min"
+      },
+      {
+        "label": "ModSteward: Schedule Unsticky (1 min TEST)",
+        "description": "Unsticky this post in 1 minute (testing only)",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/schedule/unsticky/1min"
+      },
+      {
+        "label": "ModSteward: Schedule Remove (1 min TEST)",
+        "description": "Remove this post in 1 minute (testing only)",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/schedule/remove/1min"
+      },
+      {
+        "label": "ModSteward: Start Probation (1 min TEST)",
+        "description": "Put this user on 1-minute AutoMod probation (testing only)",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/probation/1min"
+      },
+      {
+        "label": "ModSteward: Start Probation (1 min TEST)",
+        "description": "Put this user on 1-minute AutoMod probation (testing only)",
+        "location": "comment",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/probation/1min"
+      },
+      {
         "label": "ModSteward: Schedule Lock (6h)",
         "description": "Lock this post in 6 hours",
         "location": "post",

@@ -85,7 +85,7 @@ async function runSideEffect(label: string, fn: () => Promise<void>): Promise<vo
 
 function formatProbationNote(p: Probation): string {
   const exp = new Date(p.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  const base = `[ModSteward] Probation: ${p.original_duration_days}d — by u/${p.started_by} — expires ${exp}`;
+  const base = `Probation: ${p.original_duration_days}d — by u/${p.started_by} — expires ${exp}`;
   const suffix = p.reason ? ` | ${p.reason}` : '';
   return (base + suffix).slice(0, 250);
 }
