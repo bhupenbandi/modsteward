@@ -51,24 +51,22 @@ const AUDIT_TTL_SECONDS = 1209600; // 14 days
 // ---------------------------------------------------------------------------
 
 function formatProbationOpeningNote(record: ProbationRecord): string {
-  const expDate = new Date(record.expiresAt).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  const base = `[ModSteward] Probation: ${record.durationDays}d — by u/${record.startedBy} — expires ${expDate}`;
-  const suffix = record.reason ? ` | ${record.reason}` : '';
-  const full = base + suffix;
-  return full.length <= 250 ? full : full.slice(0, 247) + '...';
+  const startDate = new Date(record.startedAt).toLocaleString('en-US', { month: 'short', day: 'numeric' });
+  const parts: string[] = [`Probation: ${record.durationDays}d · by u/${record.startedBy} · ${startDate}`];
+  if (record.linkedPermalink) parts.push(`see ${record.linkedPermalink}`);
+  return parts.join('. ').slice(0, 250);
 }
 
 function formatProbationClosingNote(record: ProbationRecord): string {
-  const expDate = new Date(record.expiresAt).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  return `[ModSteward] Probation ended: ${record.durationDays}d — expired ${expDate}`.slice(0, 250);
+  const startDate = new Date(record.startedAt).toLocaleString('en-US', { month: 'short', day: 'numeric' });
+  const parts: string[] = ['Probation ended'];
+  if (record.extended) {
+    const totalDays = Math.round((record.expiresAt - record.startedAt) / (24 * 60 * 60 * 1000));
+    parts.push(`started ${startDate} by u/${record.startedBy}. ${totalDays} days, extended`);
+  } else {
+    parts.push(`started ${startDate} by u/${record.startedBy}. ${record.durationDays} days`);
+  }
+  return parts.join('. ').slice(0, 250);
 }
 
 function formatProbationStartModmail(record: ProbationRecord): string {
@@ -299,7 +297,7 @@ async function runStartProbation(
 
   // Step 3 — build ProbationRecord
   const now = Date.now();
-  const expiresAt = now + durationDays * 24 * 60 * 60 * 1000;
+  const expiresAt = now + (event.expiresInMs ?? durationDays * 24 * 60 * 60 * 1000);
 
   let record: ProbationRecord;
   if (existingRecord) {
@@ -483,6 +481,7 @@ async function runProbationExpiry(
       subreddit: subredditName,
       user: username,
       note: formatProbationClosingNote(record),
+      label: 'SPAM_WARNING',
     });
     console.log('ModSteward: probation closing note written for ' + username);
   } catch (err) {
