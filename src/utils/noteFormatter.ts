@@ -38,7 +38,7 @@ export function formatRemovalNote(record: RemovalRecord): string {
   const rule = record.citedRule?.trim();
   const date = new Date(record.removedAt).toLocaleString('en-US', { month: 'short', day: 'numeric' });
   const action = rule ? `Removed ${typeLabel} — ${rule}` : `Removed ${typeLabel}`;
-  const line1 = `${action} · u/${record.removedBy} · ${date}`;
+  const line1 = `${action} · ${record.removedBy} · ${date}`;
 
   // Modmail signal (conditional)
   const modmailPart = record.recentModmailCount > 0

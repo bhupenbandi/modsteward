@@ -358,13 +358,11 @@ async function onExecuteScheduledAction(req: IncomingMessage): Promise<TriggerRe
 }
 
 const DELAY_PRESETS: Record<string, number> = {
-  '1min':  1 * 60 * 1000,
   '6h':    6 * 60 * 60 * 1000,
   '24h':  24 * 60 * 60 * 1000,
 };
 
 const DURATION_PRESETS: Record<string, { durationDays: number; expiresInMs?: number }> = {
-  '1min': { durationDays: 1, expiresInMs: 60 * 1000 }, // display "1d", fires in 1 min
   '7d':   { durationDays: 7 },
   '14d':  { durationDays: 14 },
 };

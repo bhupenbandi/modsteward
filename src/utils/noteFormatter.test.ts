@@ -2,9 +2,9 @@ import { formatRemovalNote, truncateAtWordBoundary } from './noteFormatter';
 import type { RemovalRecord } from '../types/index';
 
 // New format skeleton for standard fixture (no modmail, Rule 1):
-//   "Removed post — Rule 1 · May 22"  = 31 chars
-//   spaceForBody = 250 - 31 - 2 = 217  (". " separator = 2 chars)
-const SPACE_FOR_BODY = 217;
+//   "Removed post — Rule 1 · moduser · May 22"  = 40 chars
+//   spaceForBody = 250 - 40 - 2 = 208  (". " separator = 2 chars)
+const SPACE_FOR_BODY = 208;
 
 function makeRecord(overrides: Partial<RemovalRecord> = {}): RemovalRecord {
   return {
@@ -68,7 +68,7 @@ describe('formatRemovalNote', () => {
   it('formats a post with a cited rule and short body correctly', () => {
     const note = formatRemovalNote(makeRecord());
     expect(note).toContain('Removed post — Rule 1');
-    expect(note).not.toContain('moduser'); // mod name shown by Reddit UI, not in note text
+    expect(note).toContain('moduser'); // mod name in note, without 'u/' prefix
     expect(note).toContain('Short body text.');
     expect(note).not.toContain('[ModSteward]');
     expect(note).not.toContain('**');
@@ -80,7 +80,7 @@ describe('formatRemovalNote', () => {
   it('parts are joined by ". " with no newlines', () => {
     const note = formatRemovalNote(makeRecord());
     expect(note).not.toContain('\n');
-    expect(note).toMatch(/^Removed post — Rule 1 · May 22\. /);
+    expect(note).toMatch(/^Removed post — Rule 1 · moduser · May 22\. /);
   });
 
   it('date is compact MMM D format, not full date', () => {
