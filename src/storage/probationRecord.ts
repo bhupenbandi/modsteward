@@ -18,11 +18,17 @@ function activeSetKey(subredditName: string): string {
   return `modsteward:probation:active:${subredditName}`;
 }
 
+// Grace period added to the Redis TTL beyond expiresAt. The probation_expiry
+// scheduler job fires at expiresAt; without a buffer, Redis can expire the key
+// at the exact same millisecond the job runs, causing getProbationRecord to
+// return null and the expiry handler to skip silently.
+const RECORD_TTL_GRACE_MS = 60 * 60 * 1000; // 1 hour
+
 export async function saveProbationRecord(
   redis: ProbationRedis,
   record: ProbationRecord,
 ): Promise<void> {
-  const expiration = new Date(record.expiresAt);
+  const expiration = new Date(record.expiresAt + RECORD_TTL_GRACE_MS);
   await redis.set(
     probationKey(record.subredditName, record.username),
     JSON.stringify(record),
