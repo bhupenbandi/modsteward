@@ -161,8 +161,6 @@ ModSteward is complementary to the strongest existing mod tools in the Devvit ec
 
 **modmail-userinfo** (by fsv) surfaces a user's modmail and ban history when an appeal arrives in mod discussions. ModSteward's Appeal Context feature is similar in intent but narrower in scope: it adds the body of the user's most recent removed content, captured at ModAction time before Reddit wipes it. The two tools are complementary. Running both gives mod teams broad user history from modmail-userinfo and content-specific removal context from ModSteward's Appeal Context. Limitation 4 above makes this combination explicitly recommended.
 
-**Bot Bouncer** focuses on bot detection and account-quality signals. ModSteward does not attempt bot detection and does not overlap with Bot Bouncer.
-
 What ModSteward adds that no current Devvit app provides:
 
 - Scheduled mod actions (time-deferred lock, unsticky, remove) with state-check before execution
