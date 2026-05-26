@@ -73,7 +73,8 @@ describe('handleRemovalScribe', () => {
 
     expect(ctx.reddit.addModNote).toHaveBeenCalledTimes(1);
     const callArg = (ctx.reddit.addModNote as jest.Mock).mock.calls[0][0];
-    expect(callArg.note).toContain('[ModSteward]');
+    expect(callArg.note).toContain('Removed post');
+    expect(callArg.note).not.toContain('[ModSteward]');
     expect(callArg.label).toBe('SPAM_WARNING');
   });
 
@@ -125,7 +126,9 @@ describe('handleRemovalScribe', () => {
 
     expect(ctx.reddit.addModNote).toHaveBeenCalledTimes(1);
     const callArg = (ctx.reddit.addModNote as jest.Mock).mock.calls[0][0];
-    expect(callArg.note).toContain('No recent modmail activity');
+    // recentModmailCount defaults to 0 → no modmail line in note
+    expect(callArg.note).not.toContain('modmail');
+    expect(callArg.note).toContain('Removed post');
   });
 
   // 4.4 — removalScribeEnabled: false early return
@@ -154,7 +157,8 @@ describe('handleRemovalScribe', () => {
     const noteArg = (ctx.reddit.addModNote as jest.Mock).mock.calls[0][0];
     expect(noteArg.subreddit).toBe('testsub');
     expect(noteArg.user).toBe('testuser');
-    expect(noteArg.note).toContain('[ModSteward]');
+    expect(noteArg.note).toContain('Removed post');
+    expect(noteArg.note).not.toContain('[ModSteward]');
     expect(['SPAM_WARNING', 'ABUSE_WARNING', 'BOT_BAN']).toContain(noteArg.label);
 
     const setCalls: string[] = setMock.mock.calls.map((c: unknown[]) => c[0] as string);
