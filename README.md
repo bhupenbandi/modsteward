@@ -16,7 +16,7 @@ Each note includes the removing moderator's username, the date, and a body snipp
 
 The 30-day window is rolling. Older notes remain in the user's full mod note history; only the label on the new note reflects recent behavior. The count that drives escalation is the number of `RemovalRecord` entries in Redis for that user within the 30-day window, not the total mod note count.
 
-Mod note writes use exponential backoff with up to three attempts. After a successful write, an idempotency key is stored for 30 days to prevent duplicate notes on the same content.
+Mod note writes use exponential backoff with up to three retries (four attempts total). After a successful write, an idempotency key is stored for 30 days to prevent duplicate notes on the same content.
 
 When a user with prior removals in the last 30 days contacts the subreddit via modmail, ModSteward's Appeal Context feature (an `onModMail` trigger) posts an internal modmail note for the responding moderator containing the body of the user's most recent removed content. This data comes from the same `RemovalRecord` index that Removal Scribe writes. Appeal Context is a downstream consumer of Removal Scribe's data — it has no independent data source and produces nothing if Removal Scribe is disabled or records have expired.
 
@@ -53,7 +53,7 @@ If the AutoMod wiki write fails, ModSteward posts a failover modmail to mod disc
 
 **At probation expiry:**
 
-The scheduler job fires and runs up to 3 attempts at 10-second intervals to regenerate the AutoMod wiki block with the user removed. If all three attempts fail, ModSteward posts a failover modmail to mod discussions. On success, a closing mod note is written on the user — recording the original moderator who started the probation, the start date, and the total duration — and a summary is posted to mod discussions.
+The scheduler job fires and runs up to 3 attempts at 10-second intervals to regenerate the AutoMod wiki block with the user removed. If all three attempts fail, ModSteward posts a failover modmail to mod discussions. On success, a closing mod note is written on the user — recording the moderator who started or most recently extended the probation, the start date, and the total duration — and a summary is posted to mod discussions. For extended probations, the closing note is marked `extended` to distinguish from non-extended cycles.
 
 **Probation extension:** If a moderator starts a new probation on a user who is already on probation, ModSteward extends the expiry date rather than creating a duplicate record. The opening mod note reflects the extension, and `previousExpiresAt` is stored in the `ProbationRecord`.
 
@@ -99,11 +99,13 @@ ModSteward stores all data in app-scoped Redis. Devvit's Redis is partitioned pe
 | Mod-note idempotency keys | `modsteward:note:written:{contentId}` | 30 days |
 | Per-user removal index | `modsteward:user:removals:{username}` | 30 days |
 | Audit log entries | `modsteward:audit:{...}` | 14 days |
-| Active probation records | `modsteward:probation:{sub}:{user}` | Until expiry date |
+| Active probation records | `modsteward:probation:{sub}:{user}` | Until expiry date + 1 hour grace |
 | Appeal-context idempotency keys | `modsteward:appeal:posted:{conversationId}` | 7 days |
 | Escalation alert dedup keys | `modsteward:escalation:alerted:{username}` | 48 hours |
 
 TTL values are sourced from `src/utils/timeConstants.ts` and the idempotency constant declarations in `src/handlers/appealHandler.ts` and `src/utils/escalation.ts`.
+
+Active probation records carry a 1-hour grace period beyond the expiry timestamp. This prevents the expiry scheduler job from racing the record's TTL — the job is guaranteed to find the record still present in Redis when it fires.
 
 Expiring keys are consistent with Reddit's Content Deletion Policy in the common case: removal records age out after 30 days regardless of account status. Account deletions are not handled explicitly — ModSteward has no `onAccountDelete` trigger. Expired keys make this less harmful (records disappear within their TTL), but it is not zero risk. This is a known limitation.
 
