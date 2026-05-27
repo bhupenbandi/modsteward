@@ -21,6 +21,8 @@ function makeContext(overrides: Partial<HandlerContext> = {}): HandlerContext {
     redis: {
       get: jest.fn().mockResolvedValue(null),
       set: jest.fn().mockResolvedValue(undefined),
+      zAdd: jest.fn().mockResolvedValue(undefined),
+      zRange: jest.fn().mockResolvedValue([]),
     },
     reddit: {
       getPostById: jest.fn().mockResolvedValue({
@@ -82,13 +84,15 @@ describe('handleRemovalScribe', () => {
     const ctx = makeContext();
     const now = Date.now();
 
-    // Mock get calls to return user index and removal records
-    (ctx.redis.get as jest.Mock).mockImplementation((key: string) => {
-      // User index for testuser with 2 prior removals
-      if (key === 'modsteward:user:removals:testuser') {
-        return Promise.resolve(JSON.stringify(['t3_old1', 't3_old2']));
+    // Mock zRange to return 2 prior removal IDs for testuser
+    (ctx.redis as unknown as { zRange: jest.Mock }).zRange = jest.fn((key: string) => {
+      if (key === 'modsteward:user:removals:v2:testuser') {
+        return Promise.resolve(['t3_old1', 't3_old2']);
       }
-      // Return the removal records
+      return Promise.resolve([]);
+    });
+    // Mock get calls to return the removal records themselves
+    (ctx.redis.get as jest.Mock).mockImplementation((key: string) => {
       if (key === 'modsteward:removal:t3_old1' || key === 'modsteward:removal:t3_old2') {
         return Promise.resolve(JSON.stringify({
           author: 'testuser',
@@ -166,8 +170,12 @@ describe('handleRemovalScribe', () => {
     // RemovalRecord stored under modsteward:removal:<contentId>
     expect(setCalls.some((k) => k.startsWith('modsteward:removal:t3_abc123'))).toBe(true);
 
-    // User index updated
-    expect(setCalls.some((k) => k.startsWith('modsteward:user:removals:testuser'))).toBe(true);
+    // User index updated via zAdd (sorted set, atomic — avoids race conditions)
+    const zAddMock = (ctx.redis as unknown as { zAdd: jest.Mock }).zAdd;
+    expect(zAddMock).toHaveBeenCalledWith(
+      expect.stringContaining('modsteward:user:removals:v2:testuser'),
+      expect.objectContaining({ member: 't3_abc123' }),
+    );
 
     // Idempotency key set under modsteward:note:written:<contentId>
     expect(setCalls.some((k) => k.startsWith('modsteward:note:written:t3_abc123'))).toBe(true);

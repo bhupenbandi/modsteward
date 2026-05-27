@@ -21,19 +21,26 @@ function makeRecord(overrides: Partial<RemovalRecord> = {}): RemovalRecord {
 
 function makeRedis(records: RemovalRecord[]) {
   const store = new Map<string, string>();
+  const sortedSets = new Map<string, { score: number; member: string }[]>();
+
   for (const r of records) {
     store.set(`modsteward:removal:${r.contentId}`, JSON.stringify(r));
+    const key = `modsteward:user:removals:v2:${r.author}`;
+    const entries = sortedSets.get(key) ?? [];
+    entries.push({ score: r.removedAt, member: r.contentId });
+    sortedSets.set(key, entries);
   }
-  // Build user index
-  for (const r of records) {
-    const userIndexKey = `modsteward:user:removals:${r.author}`;
-    const existing = store.get(userIndexKey);
-    const ids = existing ? (JSON.parse(existing) as string[]) : [];
-    store.set(userIndexKey, JSON.stringify([...ids, r.contentId]));
-  }
+
   return {
     get: jest.fn((key: string) => Promise.resolve(store.get(key))),
     set: jest.fn().mockResolvedValue(undefined),
+    zAdd: jest.fn().mockResolvedValue(undefined),
+    zRange: jest.fn((key: string) => {
+      const entries = sortedSets.get(key) ?? [];
+      return Promise.resolve(
+        entries.slice().sort((a, b) => a.score - b.score).map(e => e.member)
+      );
+    }),
   };
 }
 

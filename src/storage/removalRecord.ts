@@ -3,6 +3,12 @@ import { THIRTY_DAYS_MS } from '../utils/timeConstants.ts';
 
 type MinimalRedis = HandlerContext['redis'];
 
+// Devvit Redis exposes sorted-set operations not captured in the minimal
+// RedisClient interface; declare the subset we need locally.
+type SortedSetRedis = MinimalRedis & {
+  zAdd?: (key: string, ...members: { score: number; member: string }[]) => Promise<unknown>;
+};
+
 function removalKey(contentId: string): string {
   return `modsteward:removal:${contentId}`;
 }
@@ -19,15 +25,18 @@ export async function saveRemovalRecord(
   await redis.set(removalKey(record.contentId), JSON.stringify(record), {
     expiration,
   });
-  // Index by author for appeal context lookup
+  // Index by author using a sorted set (score = removedAt ms).
+  // v2 key avoids WRONGTYPE collision with legacy JSON-array string keys.
+  // Why sorted set: the previous JSON-array index was a non-atomic read-modify-write,
+  // which silently dropped entries under rapid successive removals and broke escalation.
   try {
-    const userIndexKey = `modsteward:user:removals:${record.author}`;
-    await redis.set(userIndexKey, JSON.stringify([
-      ...(JSON.parse(await redis.get(userIndexKey) || '[]') as string[]),
-      record.contentId,
-    ]), { expiration });
-  } catch {
-    // Index update failure doesn't block the primary save
+    const userIndexKey = `modsteward:user:removals:v2:${record.author}`;
+    const redisSS = redis as SortedSetRedis;
+    if (redisSS.zAdd) {
+      await redisSS.zAdd(userIndexKey, { score: record.removedAt, member: record.contentId });
+    }
+  } catch (err) {
+    console.log('ModSteward: removal index update failed for ' + record.author, err);
   }
 }
 

@@ -2,9 +2,14 @@ import type { RedisClient, RemovalRecord } from '../types/index.ts';
 
 const NO_BODY_MSG = 'No body captured — link post or content deleted before capture.';
 
+type SortedSetEntry = { score: number; member: string };
+type SortedSetRedis = RedisClient & {
+  zRange?: (key: string, start: string, stop: string, opts?: object) => Promise<Array<string | SortedSetEntry>>;
+};
+
 /**
  * Fetches RemovalRecords for a user within the given look-back window.
- * Looks up the user's content-ID index from Redis, then fetches each record individually.
+ * Reads the user's removal-ID sorted set, then fetches each record individually.
  * @param redis - Redis client
  * @param username - Author to look up
  * @param limitDays - How far back to look (default 30 days)
@@ -19,9 +24,15 @@ export async function getRecentRemovals(
   const results: RemovalRecord[] = [];
   try {
     const cutoff = Date.now() - (limitDays * 24 * 60 * 60 * 1000);
-    const userIndexKey = `modsteward:user:removals:${username}`;
-    const indexRaw = await redis.get(userIndexKey);
-    const contentIds = indexRaw ? (JSON.parse(indexRaw) as string[]) : [];
+    const userIndexKey = `modsteward:user:removals:v2:${username}`;
+    const redisSS = redis as SortedSetRedis;
+    let contentIds: string[] = [];
+    if (redisSS.zRange) {
+      // Devvit's zRange returns {score, member} objects; normalize to string members.
+      // Fetch the full set; the per-record cutoff filter below enforces the time window.
+      const raw = await redisSS.zRange(userIndexKey, '-inf', '+inf', { by: 'score' }) ?? [];
+      contentIds = raw.map(entry => typeof entry === 'string' ? entry : entry.member);
+    }
 
     for (const contentId of contentIds) {
       try {
