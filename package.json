@@ -18,8 +18,8 @@
     "node": ">=22.6.0"
   },
   "dependencies": {
-    "@devvit/web": "0.12.24",
-    "devvit": "0.12.24",
+    "@devvit/web": "0.13.2",
+    "devvit": "0.13.2",
     "jest-environment-node": "^29.7.0"
   },
   "devDependencies": {
